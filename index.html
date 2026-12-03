@@ -17,6 +17,9 @@ h1{font-size:18px;font-weight:500;margin:0 0 4px;letter-spacing:.02em}
 #bar{height:100%;width:6%;background:#378ADD;border-radius:6px;transition:width .4s,background .3s}
 .ring{width:150px;height:150px;border-radius:50%;margin:0 auto 22px;display:flex;align-items:center;justify-content:center;border:2px solid #378ADD;background:rgba(55,138,221,.15);transition:all .4s}
 .ring span{font-size:34px}
+#arrow{width:74px;height:74px;display:none;transition:transform .15s linear}
+#dir{font-size:15px;color:#c9d3e2;margin:0 0 4px}
+#cmp{display:none}
 button{display:block;width:100%;padding:14px;margin:0 0 10px;border-radius:10px;border:1px solid #2a3852;background:#141d30;color:#e8edf5;font-size:15px}
 button:active{transform:scale(.98)}
 .row{display:flex;gap:8px;margin:0 0 10px}
@@ -30,10 +33,12 @@ input{flex:1;min-width:0;padding:12px;border-radius:10px;border:1px solid #2a385
 <p class="sub">Essai privé. Rien n'est envoyé : tout reste sur ton téléphone.</p>
 <p id="stat">Autorise la localisation quand le téléphone le demande.</p>
 
-<div class="ring" id="ring"><span id="ico">❄</span></div>
+<div class="ring" id="ring"><span id="ico">❄</span><svg id="arrow" viewBox="0 0 100 100" aria-label="Direction"><path d="M50 6 L84 80 L50 62 L16 80 Z" fill="currentColor"/></svg></div>
 <div id="lab">—</div>
 <p id="dist">Aucune cachette</p>
+<p id="dir"></p>
 <p id="acc"></p>
+<button id="cmp">Activer la boussole</button>
 <div id="barw"><div id="bar"></div></div>
 
 <button id="here">Poser la cachette ici</button>
@@ -52,6 +57,28 @@ var st=document.getElementById('stat'),lab=document.getElementById('lab'),dist=d
 function save(){try{localStorage.setItem('gv_t',JSON.stringify(T))}catch(e){}}
 function load(){try{var v=JSON.parse(localStorage.getItem('gv_t'));if(v&&typeof v.lat==='number')T=v}catch(e){}}
 function hav(a,b,c,d){var R=6371000,r=Math.PI/180,x=(c-a)*r,y=(d-b)*r,s=Math.sin(x/2)*Math.sin(x/2)+Math.cos(a*r)*Math.cos(c*r)*Math.sin(y/2)*Math.sin(y/2);return 2*R*Math.asin(Math.sqrt(s))}
+var hd=null,sx=0,sy=0,arrow=document.getElementById('arrow'),dirEl=document.getElementById('dir'),cmp=document.getElementById('cmp');
+var NAMES=['Nord','Nord-Est','Est','Sud-Est','Sud','Sud-Ouest','Ouest','Nord-Ouest'];
+function bearing(a,b,c,d){var r=Math.PI/180,y=Math.sin((d-b)*r)*Math.cos(c*r),x=Math.cos(a*r)*Math.sin(c*r)-Math.sin(a*r)*Math.cos(c*r)*Math.cos((d-b)*r);return (Math.atan2(y,x)/r+360)%360}
+function tilt(al,be,ga){var r=Math.PI/180,x=be*r,y=ga*r,z=al*r,cY=Math.cos(y),cZ=Math.cos(z),sX=Math.sin(x),sY=Math.sin(y),sZ=Math.sin(z),vx=-cZ*sY-sZ*sX*cY,vy=-sZ*sY+cZ*sX*cY,h=Math.atan2(vx,vy);if(h<0)h+=2*Math.PI;return h/r}
+function onOri(e){
+ var h=null;
+ if(typeof e.webkitCompassHeading==='number'){h=e.webkitCompassHeading}
+ else if(e.alpha!=null&&e.beta!=null&&e.gamma!=null&&(e.absolute===true||e.type==='deviceorientationabsolute')){h=tilt(e.alpha,e.beta,e.gamma)}
+ if(h===null)return;
+ var r=h*Math.PI/180;
+ if(hd===null){sx=Math.sin(r);sy=Math.cos(r)}else{sx=sx*.8+Math.sin(r)*.2;sy=sy*.8+Math.cos(r)*.2}
+ hd=(Math.atan2(sx,sy)*180/Math.PI+360)%360;
+ render();
+}
+function startCompass(){
+ if('ondeviceorientationabsolute' in window){window.addEventListener('deviceorientationabsolute',onOri,true)}
+ else{window.addEventListener('deviceorientation',onOri,true)}
+}
+if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){
+ cmp.style.display='block';
+ cmp.onclick=function(){DeviceOrientationEvent.requestPermission().then(function(s){if(s==='granted'){cmp.style.display='none';startCompass()}}).catch(function(){})};
+}else{startCompass()}
 function stateOf(d,ac){
  var found=Math.max(6,Math.min(ac||0,15));
  if(d<found)return {n:'Trouvé',c:'#1D9E75',i:'✔'};
@@ -72,6 +99,10 @@ function render(){
  var pct=Math.max(6,Math.min(100,100-d/1.2));
  bar.style.width=pct+'%';bar.style.background=s.c;
  ring.style.borderColor=s.c;ring.style.background=s.c+'26';ico.textContent=s.i;
+ var b=bearing(cur.lat,cur.lon,T.lat,T.lon);
+ if(s.n==='Trouvé'){arrow.style.display='none';ico.style.display='block';dirEl.textContent='Tu y es : cherche autour de toi'}
+ else{ico.style.display='none';arrow.style.display='block';arrow.style.color=s.c;arrow.style.transform='rotate('+Math.round(hd===null?b:b-hd)+'deg)';
+  dirEl.textContent='Direction : '+NAMES[Math.round(b/45)%8]+(hd===null?' (Nord en haut)':' — flèche en haut = tout droit')}
  var sz=150+Math.max(0,80-d)*0.9;ring.style.width=ring.style.height=sz+'px';
  if(s.n!==lastState){lastState=s.n;try{if(navigator.vibrate)navigator.vibrate(s.n==='Trouvé'?[200,100,200,100,400]:s.n==='Brûlant'?[120,60,120]:s.n==='Chaud'?[100]:0)}catch(e){}}
 }
