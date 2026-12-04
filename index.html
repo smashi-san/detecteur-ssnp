@@ -26,6 +26,7 @@ button:active{transform:scale(.98)}
 input{flex:1;min-width:0;padding:12px;border-radius:10px;border:1px solid #2a3852;background:#0f1728;color:#e8edf5;font-size:15px}
 .note{font-size:12px;color:#6f819b;margin:14px 0 0;line-height:1.5}
 #tgt{font-size:13px;color:#8fa0b8;margin:0 0 12px;word-break:break-all}
+body.game #here,body.game .row,body.game #setc,body.game #tgt,body.game .note{display:none}
 </style>
 </head>
 <body>
@@ -124,7 +125,12 @@ document.getElementById('setc').onclick=function(){
  if(isNaN(a)||isNaN(b)||Math.abs(a)>90||Math.abs(b)>180){st.textContent='Coordonnées invalides. Exemple : 48.6431 et 1.8312.';return}
  T={lat:a,lon:b};save();lastState='';render();
 };
-load();render();start();
+load();
+(function(){var m=/[#&]c=(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/.exec(location.hash);
+ if(m){T={lat:parseFloat(m[1]),lon:parseFloat(m[2])};save();document.body.classList.add('game');
+  document.querySelector('h1').textContent='Détecteur de Givre';document.title='Détecteur de Givre';
+  document.querySelector('.sub').textContent='Suivez la flèche. Plus c\'est chaud, plus vous êtes près.'}})();
+render();start();
 </script>
 </body>
 </html>
